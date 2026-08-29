@@ -1,0 +1,433 @@
+{
+  "name": "generate_resume",
+  "description": "Return a tailored resume as structured data matching this exact shape.",
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "target",
+      "header",
+      "education",
+      "experience",
+      "skills",
+      "notes"
+    ],
+    "properties": {
+      "target": {
+        "type": "object",
+        "description": "Identifies the job this resume was tailored for. Used to name the saved file.",
+        "required": [
+          "company",
+          "role"
+        ],
+        "properties": {
+          "company": {
+            "type": "string",
+            "description": "Hiring company name exactly as the posting gives it. Use 'Unknown' only if the posting truly never names it."
+          },
+          "role": {
+            "type": "string",
+            "description": "Job title exactly as the posting gives it, without req numbers or location suffixes."
+          }
+        }
+      },
+      "header": {
+        "type": "object",
+        "required": [
+          "name",
+          "location",
+          "email",
+          "phone",
+          "links"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eligibility_line": {
+            "type": "string",
+            "description": "Optional. Only include when the job posting requires U.S. citizenship, a security clearance, or clearance eligibility. State only facts present in the master profile's eligibility notes - never claim to hold a clearance that isn't held. Example: 'U.S. Citizen | Eligible to obtain Secret clearance'. Omit this field entirely for jobs where citizenship/clearance is not mentioned."
+          }
+        }
+      },
+      "education": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "school",
+            "location",
+            "degree",
+            "bullets"
+          ],
+          "properties": {
+            "school": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "degree": {
+              "type": "string"
+            },
+            "gpa": {
+              "type": "string",
+              "description": "Optional. Include only when the posting asks or the master profile shows a GPA worth showing. Omit rather than writing 'N/A'."
+            },
+            "bullets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "experience": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "title",
+            "organization",
+            "location",
+            "start_date",
+            "end_date",
+            "bullets"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "organization": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "start_date": {
+              "type": "string"
+            },
+            "end_date": {
+              "type": "string"
+            },
+            "bullets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "2-4 bullets, tailored/reworded for the target job. Must not introduce facts (employers, tools, outcomes) absent from the master profile."
+            }
+          }
+        }
+      },
+      "projects": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "name",
+            "subtitle",
+            "bullets"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "subtitle": {
+              "type": "string",
+              "description": "e.g. a URL, or 'PyTorch, CUDA'"
+            },
+            "bullets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "description": "Optional. Portfolio, research, coursework, or independent work. Include only when the field and the posting actually value it - many fields (nursing, accounting, teaching, sales) expect no projects section at all. Omit the key entirely rather than padding it."
+      },
+      "skills": {
+        "type": "array",
+        "description": "Ordered categories, most job-relevant first. Drop categories/items irrelevant to the target job.",
+        "items": {
+          "type": "object",
+          "required": [
+            "category",
+            "items"
+          ],
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "leadership": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "title",
+            "organization",
+            "location",
+            "dates",
+            "bullets"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "organization": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "dates": {
+              "type": "string"
+            },
+            "bullets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "description": "Optional. Clubs, organizations, volunteer roles, anything the person ran. Omit entirely when there's nothing relevant."
+      },
+      "notes": {
+        "type": "object",
+        "description": "A reviewer-facing explanation of how this resume was tailored. Not part of the printed resume - it exists so the applicant can audit and challenge the choices.",
+        "required": [
+          "summary",
+          "included",
+          "excluded",
+          "keyword_alignment",
+          "gaps",
+          "invented"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "3-5 sentences: what the posting is really asking for, and the overall angle this resume takes to answer it."
+          },
+          "included": {
+            "type": "array",
+            "description": "One entry for every experience, project, and leadership item included in the output, plus any skill category whose inclusion or ordering was a deliberate call.",
+            "items": {
+              "type": "object",
+              "required": [
+                "item",
+                "section",
+                "reason"
+              ],
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "description": "Name of the profile entry, e.g. the project name, job title + employer, or skill category."
+                },
+                "section": {
+                  "type": "string",
+                  "description": "Which resume section it belongs to: education, experience, projects, skills, or leadership."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "2-3 sentences explaining the decision, naming the specific job-posting requirement(s) it does or does not map to, and why it beat or lost to the alternatives."
+                }
+              }
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "description": "One entry for every master-profile item deliberately left out or trimmed. Be honest about close calls.",
+            "items": {
+              "type": "object",
+              "required": [
+                "item",
+                "section",
+                "reason"
+              ],
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "description": "Name of the profile entry, e.g. the project name, job title + employer, or skill category."
+                },
+                "section": {
+                  "type": "string",
+                  "description": "Which resume section it belongs to: education, experience, projects, skills, or leadership."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "2-3 sentences explaining the decision, naming the specific job-posting requirement(s) it does or does not map to, and why it beat or lost to the alternatives."
+                }
+              }
+            }
+          },
+          "keyword_alignment": {
+            "type": "array",
+            "description": "Terminology from the job posting that was adopted in the bullets, and the note it was drawn from.",
+            "items": {
+              "type": "object",
+              "required": [
+                "posting_term",
+                "used_in",
+                "supported_by"
+              ],
+              "properties": {
+                "posting_term": {
+                  "type": "string",
+                  "description": "The phrase as the job posting words it."
+                },
+                "used_in": {
+                  "type": "string",
+                  "description": "Where it appears in the output, e.g. 'experience[0].bullets[1]'."
+                },
+                "supported_by": {
+                  "type": "string",
+                  "description": "The master-profile note that makes this claim true."
+                }
+              }
+            }
+          },
+          "gaps": {
+            "type": "array",
+            "description": "Requirements in the posting that the master profile does not support, and any [INCOMPLETE] entries left as placeholders. Say plainly that nothing was invented to cover these.",
+            "items": {
+              "type": "object",
+              "required": [
+                "requirement",
+                "status"
+              ],
+              "properties": {
+                "requirement": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "Why it could not be addressed, and what the applicant would need to add to close it."
+                }
+              }
+            }
+          },
+          "eligibility_line": {
+            "type": "string",
+            "description": "Optional. Why header.eligibility_line was included with that exact wording, or why it was omitted."
+          },
+          "invented": {
+            "type": "array",
+            "description": "Every claim in the output that the master profile does not fully support, added because of the exaggeration level. Empty at level 1. This is the applicant's list of what they would have to back up in an interview, so it must be complete - never omit a stretch to make the resume look cleaner.",
+            "items": {
+              "type": "object",
+              "required": [
+                "claim",
+                "where",
+                "real_basis",
+                "risk"
+              ],
+              "properties": {
+                "claim": {
+                  "type": "string",
+                  "description": "The exact stretched or invented wording used."
+                },
+                "where": {
+                  "type": "string",
+                  "description": "Where it appears, e.g. 'skills[0].items' or 'experience[1].bullets[0]'."
+                },
+                "real_basis": {
+                  "type": "string",
+                  "description": "What in the master profile this was extrapolated from, or 'nothing' if fully invented."
+                },
+                "risk": {
+                  "type": "string",
+                  "description": "How exposed the applicant is if asked about it in an interview or a technical screen."
+                }
+              }
+            }
+          }
+        }
+      },
+      "additional_sections": {
+        "type": "array",
+        "description": "Optional extra sections for whatever this field expects that the fixed sections don't cover: Clinical Experience, Research, Publications, Certifications & Licenses, Teaching Experience, Exhibitions, Case Competitions, Languages, Military Service, and so on. Create one only when the master profile has real material for it and the posting cares. Never duplicate content that already appears in another section.",
+        "items": {
+          "type": "object",
+          "required": [
+            "title",
+            "placement",
+            "entries"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Section heading, e.g. 'CLINICAL EXPERIENCE'. Uppercase is applied by the exporter."
+            },
+            "placement": {
+              "type": "string",
+              "enum": [
+                "after_education",
+                "after_experience",
+                "after_projects",
+                "end"
+              ],
+              "description": "Where it sits on the page. Put whatever this field screens hardest on nearest the top."
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "bullets"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Bold left-hand line: role, credential, publication title."
+                  },
+                  "subtitle": {
+                    "type": "string",
+                    "description": "Optional italic second line: organization, journal, issuer."
+                  },
+                  "right_text": {
+                    "type": "string",
+                    "description": "Optional right-aligned text: dates, hours, license number."
+                  },
+                  "bullets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "0-4 bullets. Leave empty for list-style entries like certifications."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Build output
+build/
+dist/
+*.spec.bak
+__pycache__/
+*.pyc
+
+# API keys never belong in a repo. They now live in the per-user data
+# directory, but this catches a stray copy left beside the source.
+*.pem
+key.pem
+google_key.pem
+
+# Legacy user data, from before it moved to the data directory
+master_profile.json
+settings.json
+output/

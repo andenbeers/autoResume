@@ -1,0 +1,132 @@
+{
+  "name": "extract_profile",
+  "description": "Turn an existing resume into master-profile notes, inventing nothing.",
+  "input_schema": {
+    "type": "object",
+    "required": ["header", "experience", "education"],
+    "properties": {
+      "header": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "location": { "type": "string", "description": "City, State only." },
+          "email": { "type": "string" },
+          "phone": { "type": "string" },
+          "links": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Bare URLs as printed, e.g. github.com/name. No protocol."
+          }
+        }
+      },
+      "field": {
+        "type": "string",
+        "description": "The person's field or target roles, inferred from the resume as a whole, e.g. 'Computer Science, backend and infrastructure roles' or 'Nursing, med-surg'. One short phrase."
+      },
+      "eligibility": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "description": "Only if the resume states citizenship, work authorization, or clearance. Copy the claim exactly, never upgrade 'eligible to obtain' into 'holds'. Empty string if the resume says nothing."
+          }
+        }
+      },
+      "skills": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "description": "All skills as one freeform paragraph, grouped the way the resume grouped them. Keep the person's own wording. Do not add skills that aren't listed."
+          }
+        }
+      },
+      "education": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["school", "degree", "notes"],
+          "properties": {
+            "school": { "type": "string" },
+            "degree": { "type": "string" },
+            "location": { "type": "string" },
+            "gpa": { "type": "string", "description": "Only if printed. Empty otherwise." },
+            "notes": { "type": "string", "description": "Coursework, honors, thesis, anything else stated." }
+          }
+        }
+      },
+      "experience": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["title", "organization", "notes"],
+          "properties": {
+            "title": { "type": "string" },
+            "organization": { "type": "string" },
+            "location": { "type": "string" },
+            "start_date": { "type": "string", "description": "Exactly as printed, e.g. 'August 2025'." },
+            "end_date": { "type": "string", "description": "Exactly as printed, e.g. 'Present'." },
+            "notes": { "type": "string", "description": "The bullets converted back into plain notes. See the prompt." }
+          }
+        }
+      },
+      "projects": {
+        "type": "array",
+        "description": "Omit entirely if the resume has no projects section.",
+        "items": {
+          "type": "object",
+          "required": ["name", "notes"],
+          "properties": {
+            "name": { "type": "string" },
+            "subtitle": { "type": "string", "description": "URL or tech list as printed." },
+            "notes": { "type": "string" }
+          }
+        }
+      },
+      "leadership": {
+        "type": "array",
+        "description": "Omit entirely if the resume has no leadership or activities section.",
+        "items": {
+          "type": "object",
+          "required": ["title", "notes"],
+          "properties": {
+            "title": { "type": "string" },
+            "organization": { "type": "string" },
+            "location": { "type": "string" },
+            "dates": { "type": "string" },
+            "notes": { "type": "string" }
+          }
+        }
+      },
+      "additional_sections": {
+        "type": "array",
+        "description": "Any section that isn't education, experience, projects, skills, or leadership: certifications, licenses, publications, clinical rotations, awards, languages, military service.",
+        "items": {
+          "type": "object",
+          "required": ["title", "entries"],
+          "properties": {
+            "title": { "type": "string", "description": "The section heading as the resume prints it." },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["title", "notes"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "subtitle": { "type": "string" },
+                  "dates": { "type": "string" },
+                  "notes": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "import_notes": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "Anything the reader should know: text that couldn't be parsed, sections that looked truncated, ambiguous dates, entries where the resume gave a polished claim with no underlying detail."
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "name": "write_cover_letter",
+  "description": "Return a one-page cover letter as structured data, matching the resume it accompanies.",
+  "input_schema": {
+    "type": "object",
+    "required": ["greeting", "paragraphs", "closing", "notes"],
+    "properties": {
+      "recipient": {
+        "type": "object",
+        "description": "Optional. Only include lines the posting actually names. Never invent a hiring manager's name.",
+        "properties": {
+          "name": { "type": "string", "description": "Only if the posting names the person." },
+          "title": { "type": "string" },
+          "company": { "type": "string" },
+          "location": { "type": "string", "description": "City, State if the posting gives one." }
+        }
+      },
+      "greeting": {
+        "type": "string",
+        "description": "e.g. 'Dear Hiring Manager,' or 'Dear Ms. Okafor,' when the posting names them. Include the comma."
+      },
+      "paragraphs": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "3 or 4 paragraphs of plain prose. No bullets, no headings, no markdown. Each paragraph is one string; the exporter handles spacing. 250-350 words total."
+      },
+      "closing": {
+        "type": "string",
+        "description": "e.g. 'Sincerely,' - just the valediction. The name is added by the exporter."
+      },
+      "notes": {
+        "type": "object",
+        "description": "Reviewer-facing account of how the letter was written. Not printed.",
+        "required": ["drew_on", "avoided", "resume_alignment"],
+        "properties": {
+          "drew_on": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The specific profile facts each paragraph is built from, so the applicant can check nothing was fabricated."
+          },
+          "avoided": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Claims about enthusiasm, company knowledge, or skills that were deliberately not made because nothing supported them."
+          },
+          "resume_alignment": {
+            "type": "string",
+            "description": "How the letter relates to the resume: which entries it expands on, and confirmation that it claims nothing the resume does not."
+          },
+          "invented": {
+            "type": "array",
+            "description": "Anything stated in the letter that the master profile does not support, at exaggeration levels above 2. Empty otherwise.",
+            "items": {
+              "type": "object",
+              "required": ["claim", "real_basis"],
+              "properties": {
+                "claim": { "type": "string" },
+                "real_basis": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
