@@ -3,18 +3,33 @@
   "description": "Turn an existing resume into master-profile notes, inventing nothing.",
   "input_schema": {
     "type": "object",
-    "required": ["header", "experience", "education"],
+    "required": [
+      "header",
+      "experience",
+      "education"
+    ],
     "properties": {
       "header": {
         "type": "object",
         "properties": {
-          "name": { "type": "string" },
-          "location": { "type": "string", "description": "City, State only." },
-          "email": { "type": "string" },
-          "phone": { "type": "string" },
+          "name": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string",
+            "description": "City, State only."
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
           "links": {
             "type": "array",
-            "items": { "type": "string" },
+            "items": {
+              "type": "string"
+            },
             "description": "Bare URLs as printed, e.g. github.com/name. No protocol."
           }
         }
@@ -45,13 +60,29 @@
         "type": "array",
         "items": {
           "type": "object",
-          "required": ["school", "degree", "notes"],
+          "required": [
+            "school",
+            "degree",
+            "notes"
+          ],
           "properties": {
-            "school": { "type": "string" },
-            "degree": { "type": "string" },
-            "location": { "type": "string" },
-            "gpa": { "type": "string", "description": "Only if printed. Empty otherwise." },
-            "notes": { "type": "string", "description": "Coursework, honors, thesis, anything else stated." }
+            "school": {
+              "type": "string"
+            },
+            "degree": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "gpa": {
+              "type": "string",
+              "description": "Only if printed. Empty otherwise."
+            },
+            "notes": {
+              "type": "string",
+              "description": "Coursework, honors, thesis, anything else stated."
+            }
           }
         }
       },
@@ -59,14 +90,33 @@
         "type": "array",
         "items": {
           "type": "object",
-          "required": ["title", "organization", "notes"],
+          "required": [
+            "title",
+            "organization",
+            "notes"
+          ],
           "properties": {
-            "title": { "type": "string" },
-            "organization": { "type": "string" },
-            "location": { "type": "string" },
-            "start_date": { "type": "string", "description": "Exactly as printed, e.g. 'August 2025'." },
-            "end_date": { "type": "string", "description": "Exactly as printed, e.g. 'Present'." },
-            "notes": { "type": "string", "description": "The bullets converted back into plain notes. See the prompt." }
+            "title": {
+              "type": "string"
+            },
+            "organization": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "start_date": {
+              "type": "string",
+              "description": "Exactly as printed, e.g. 'August 2025'."
+            },
+            "end_date": {
+              "type": "string",
+              "description": "Exactly as printed, e.g. 'Present'."
+            },
+            "notes": {
+              "type": "string",
+              "description": "The bullets converted back into plain notes. See the prompt."
+            }
           }
         }
       },
@@ -75,11 +125,21 @@
         "description": "Omit entirely if the resume has no projects section.",
         "items": {
           "type": "object",
-          "required": ["name", "notes"],
+          "required": [
+            "name",
+            "notes"
+          ],
           "properties": {
-            "name": { "type": "string" },
-            "subtitle": { "type": "string", "description": "URL or tech list as printed." },
-            "notes": { "type": "string" }
+            "name": {
+              "type": "string"
+            },
+            "subtitle": {
+              "type": "string",
+              "description": "URL or tech list as printed."
+            },
+            "notes": {
+              "type": "string"
+            }
           }
         }
       },
@@ -88,13 +148,26 @@
         "description": "Omit entirely if the resume has no leadership or activities section.",
         "items": {
           "type": "object",
-          "required": ["title", "notes"],
+          "required": [
+            "title",
+            "notes"
+          ],
           "properties": {
-            "title": { "type": "string" },
-            "organization": { "type": "string" },
-            "location": { "type": "string" },
-            "dates": { "type": "string" },
-            "notes": { "type": "string" }
+            "title": {
+              "type": "string"
+            },
+            "organization": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "dates": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            }
           }
         }
       },
@@ -103,19 +176,36 @@
         "description": "Any section that isn't education, experience, projects, skills, or leadership: certifications, licenses, publications, clinical rotations, awards, languages, military service.",
         "items": {
           "type": "object",
-          "required": ["title", "entries"],
+          "required": [
+            "title",
+            "entries"
+          ],
           "properties": {
-            "title": { "type": "string", "description": "The section heading as the resume prints it." },
+            "title": {
+              "type": "string",
+              "description": "The section heading as the resume prints it."
+            },
             "entries": {
               "type": "array",
               "items": {
                 "type": "object",
-                "required": ["title", "notes"],
+                "required": [
+                  "title",
+                  "notes"
+                ],
                 "properties": {
-                  "title": { "type": "string" },
-                  "subtitle": { "type": "string" },
-                  "dates": { "type": "string" },
-                  "notes": { "type": "string" }
+                  "title": {
+                    "type": "string"
+                  },
+                  "subtitle": {
+                    "type": "string"
+                  },
+                  "dates": {
+                    "type": "string"
+                  },
+                  "notes": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -124,8 +214,14 @@
       },
       "import_notes": {
         "type": "array",
-        "items": { "type": "string" },
+        "items": {
+          "type": "string"
+        },
         "description": "Anything the reader should know: text that couldn't be parsed, sections that looked truncated, ambiguous dates, entries where the resume gave a polished claim with no underlying detail."
+      },
+      "summary": {
+        "type": "string",
+        "description": "The resume's professional summary, objective, or profile paragraph if it has one, copied as written. Empty string if the resume has none. Never compose one."
       }
     }
   }

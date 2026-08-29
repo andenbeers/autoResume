@@ -168,8 +168,37 @@ def _section_paragraphs(key, resume, scale):
 
 
 def _page_sections(resume):
-    """Fixed sections with any custom ones interleaved at their placement."""
+    """The order sections print in.
+
+    An explicit `section_order` wins: it comes from the arrangement the user
+    dragged into place. Without one, fall back to the fixed order with custom
+    sections dropped in at their model-chosen placement.
+    """
     custom = [c for c in (resume.get("additional_sections") or []) if c.get("entries")]
+    titles = dict(SECTION_ORDER)
+
+    explicit = resume.get("section_order")
+    if explicit:
+        ordered = []
+        for name in explicit:
+            if name in titles:
+                ordered.append((name, titles[name]))
+                continue
+            match = next((c for c in custom
+                          if c.get("title", "").strip().lower() == name.strip().lower()),
+                         None)
+            if match:
+                ordered.append((match, match.get("title", "").upper()))
+        # anything the order forgot still gets printed rather than silently lost
+        named = {n.strip().lower() for n in explicit}
+        for key, title in SECTION_ORDER:
+            if key not in named:
+                ordered.append((key, title))
+        for section in custom:
+            if section.get("title", "").strip().lower() not in named:
+                ordered.append((section, section.get("title", "").upper()))
+        return ordered
+
     ordered = []
     for key, title in SECTION_ORDER:
         ordered.append((key, title))
@@ -207,6 +236,11 @@ def _document_xml(resume, scale):
     if h.get("eligibility_line"):
         paras.append(_para([_run(h["eligibility_line"], CONTACT_PT, scale, bold=True)],
                            after=120, scale=scale, center=True))
+
+    if resume.get("summary"):
+        paras.append(_heading("SUMMARY", scale))
+        paras.append(_para([_run(resume["summary"], BODY_PT, scale)],
+                           before=20, after=40, scale=scale))
 
     for key, title in _page_sections(resume):
         body = (_custom_paragraphs(key, scale) if isinstance(key, dict)
@@ -403,6 +437,14 @@ def write_docx(resume: dict, path: Path, report: dict = None) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     report = report if report is not None else {}
+
+    if resume.get("fit_one_page") is False:
+        # a complete master resume is meant to run long; shrinking it is wrong
+        _write_package(resume, path, 1.0)
+        with _WordSession() as word:
+            report.update(scale=1.0, fits=True, measured=word.available,
+                          pages=word.page_count(path))
+        return path
 
     with _WordSession() as word:
         for scale in SHRINK_STEPS:

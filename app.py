@@ -63,13 +63,15 @@ CUSTOM_FIELDS = [
 NOTES_HINT = ("Plain, messy notes: what you did, tools, outcomes. "
               "The model writes the polished bullets.")
 
-SECTION_SPECS = [
-    ("experience", "Experience", "Jobs, internships, clinicals, placements. 2-3 reach the resume."),
-    ("education", "Education", "Schools, degrees, coursework."),
-    ("projects", "Projects", "Optional. Portfolio, research, independent work. "
-                             "Many fields don't use a projects section - leave it empty."),
-    ("leadership", "Leadership", "Optional. Clubs, orgs, volunteering, anything you ran."),
-]
+SECTION_SPECS = {
+    "experience": ("Experience",
+                   "Jobs, internships, clinicals, placements."),
+    "education": ("Education", "Schools, degrees, coursework."),
+    "projects": ("Projects", "Optional. Portfolio, research, independent work. "
+                             "Many fields don't use one; leaving it empty is fine."),
+    "skills": ("Skills", "Position only. The text itself is in the Skills card above."),
+    "leadership": ("Leadership", "Optional. Clubs, orgs, volunteering, anything you ran."),
+}
 
 SUGGESTED_SECTIONS = ["Certifications & Licenses", "Clinical Experience", "Research",
                       "Publications", "Teaching Experience", "Awards & Honors",
@@ -85,10 +87,60 @@ LEVEL_WARNING = {
 # --------------------------------------------------------------------------- profile
 
 
-class EntryCard(t.Card):
-    """One profile entry. Collapses to its title so long profiles stay scannable."""
+DRAG_HANDLE = "\u2261"  # three bars, the usual "grab me" affordance
 
-    def __init__(self, master, fields, data, on_remove, on_dirty=None):
+
+def drop_index(widgets, pointer_y):
+    """Where a dragged row belongs, given the pointer's screen y."""
+    for i, w in enumerate(widgets):
+        if pointer_y < w.winfo_rooty() + w.winfo_height() / 2:
+            return i
+    return len(widgets) - 1
+
+
+class DragHandle(ctk.CTkLabel):
+    """Grab area that reorders its owner's list while dragging."""
+
+    def __init__(self, master, owner, siblings, on_move, on_drop=None):
+        super().__init__(master, text=DRAG_HANDLE, font=t.font(14),
+                         text_color=t.MUTED, width=18, cursor="fleur")
+        self.owner = owner
+        self.siblings = siblings      # callable returning the ordered widget list
+        self.on_move = on_move        # (widget, new_index) -> None
+        self.on_drop = on_drop
+        self.dragging = False
+        self.bind("<Button-1>", self._press)
+        self.bind("<B1-Motion>", self._motion)
+        self.bind("<ButtonRelease-1>", self._release)
+
+    def _press(self, _event):
+        self.dragging = True
+        self.owner.configure(border_color=t.ACCENT, border_width=2)
+
+    def _motion(self, event):
+        if not self.dragging:
+            return
+        widgets = self.siblings()
+        if self.owner not in widgets or len(widgets) < 2:
+            return
+        target = drop_index(widgets, event.y_root)
+        if widgets.index(self.owner) != target:
+            self.on_move(self.owner, target)
+
+    def _release(self, _event):
+        if not self.dragging:
+            return
+        self.dragging = False
+        self.owner.configure(border_color=t.BORDER, border_width=1)
+        if self.on_drop:
+            self.on_drop()
+
+
+class EntryCard(t.Card):
+    """One profile entry. Collapses to its title, and drags to reorder."""
+
+    def __init__(self, master, fields, data, on_remove, on_dirty=None,
+                 siblings=None, on_move=None):
         super().__init__(master, fg_color=t.SURFACE_2)
         self.fields = {}
         self.on_dirty = on_dirty
@@ -97,19 +149,22 @@ class EntryCard(t.Card):
 
         head = ctk.CTkFrame(self, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", padx=12, pady=(10, 0))
-        head.grid_columnconfigure(1, weight=1)
+        head.grid_columnconfigure(2, weight=1)
 
+        if siblings and on_move:
+            DragHandle(head, self, siblings, on_move, on_dirty).grid(
+                row=0, column=0, sticky="w", padx=(0, 2))
         self.chevron = ctk.CTkButton(
-            head, text="▾", width=24, height=24, corner_radius=6, font=t.font(12),
-            fg_color="transparent", hover_color=t.SURFACE_3, text_color=t.MUTED,
-            command=self.toggle)
-        self.chevron.grid(row=0, column=0, sticky="w")
+            head, text="\u25be", width=24, height=24, corner_radius=6,
+            font=t.font(12), fg_color="transparent", hover_color=t.SURFACE_3,
+            text_color=t.MUTED, command=self.toggle)
+        self.chevron.grid(row=0, column=1, sticky="w")
         self.title_label = ctk.CTkLabel(head, text="", font=t.font(13, "bold"),
                                         text_color=t.TEXT, anchor="w")
-        self.title_label.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        self.title_label.grid(row=0, column=2, sticky="ew", padx=(4, 0))
         self.title_label.bind("<Button-1>", lambda _e: self.toggle())
         t.ghost_button(head, "Remove", lambda: on_remove(self),
-                       width=72, color=t.DANGER).grid(row=0, column=2, sticky="e")
+                       width=72, color=t.DANGER).grid(row=0, column=3, sticky="e")
 
         self.body = ctk.CTkFrame(self, fg_color="transparent")
         self.body.grid(row=1, column=0, sticky="ew")
@@ -139,14 +194,14 @@ class EntryCard(t.Card):
     def _sync_title(self):
         text = self.fields[self._primary_key].get() or "Untitled entry"
         if "[INCOMPLETE" in self.notes.get().upper():
-            text += "   ⚠ incomplete"
+            text += "   \u26a0 incomplete"
         elif not self.notes.get():
-            text += "   · no notes yet"
+            text += "   \u00b7 no notes yet"
         self.title_label.configure(text=text)
 
     def toggle(self):
         self.expanded = not self.expanded
-        self.chevron.configure(text="▾" if self.expanded else "▸")
+        self.chevron.configure(text="\u25be" if self.expanded else "\u25b8")
         if self.expanded:
             self.body.grid()
         else:
@@ -158,34 +213,41 @@ class EntryCard(t.Card):
         return data
 
 
-class ListSection(ctk.CTkFrame):
-    """A profile section holding a variable number of entries."""
+class ListSection(t.Card):
+    """A profile section: a draggable heading over a draggable list of entries."""
 
-    def __init__(self, master, title, subtitle, fields, on_dirty=None,
-                 on_remove_section=None):
-        super().__init__(master, fg_color="transparent")
+    def __init__(self, master, key, title, subtitle, fields, on_dirty=None,
+                 on_remove_section=None, siblings=None, on_move=None):
+        super().__init__(master, fg_color="transparent", border_width=1,
+                         border_color=t.BORDER)
+        self.key = key                  # fixed-section key, or None for custom
+        self.custom = key is None
         self.fields = fields
         self.cards = []
         self.on_dirty = on_dirty
         self.grid_columnconfigure(0, weight=1)
 
         head = ctk.CTkFrame(self, fg_color="transparent")
-        head.grid(row=0, column=0, sticky="ew")
-        head.grid_columnconfigure(0, weight=1)
+        head.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 0))
+        head.grid_columnconfigure(1, weight=1)
+        if siblings and on_move:
+            DragHandle(head, self, siblings, on_move, on_dirty).grid(
+                row=0, column=0, sticky="w", padx=(0, 8))
         self.title_label = t.Heading(head, title, size=15)
-        self.title_label.grid(row=0, column=0, sticky="w")
+        self.title_label.grid(row=0, column=1, sticky="w")
         self.count_label = t.SubText(head, "", size=11)
-        self.count_label.grid(row=0, column=1, sticky="e", padx=(0, 10))
+        self.count_label.grid(row=0, column=2, sticky="e", padx=(0, 10))
         if on_remove_section:
             t.ghost_button(head, "Remove section", lambda: on_remove_section(self),
-                           width=120, color=t.DANGER).grid(row=0, column=2, sticky="e",
-                                                           padx=(0, 6))
+                           width=120, color=t.DANGER).grid(row=0, column=3,
+                                                           sticky="e", padx=(0, 6))
         t.ghost_button(head, "+ Add", self.add_blank, width=70).grid(
-            row=0, column=3, sticky="e")
-        t.SubText(self, subtitle, size=11).grid(row=1, column=0, sticky="ew", pady=(2, 8))
+            row=0, column=4, sticky="e")
+        t.SubText(self, subtitle, size=11).grid(row=1, column=0, sticky="ew",
+                                                padx=12, pady=(2, 8))
 
         self.body = ctk.CTkFrame(self, fg_color="transparent")
-        self.body.grid(row=2, column=0, sticky="ew")
+        self.body.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 12))
         self.body.grid_columnconfigure(0, weight=1)
         self.empty = t.SubText(self.body, "Empty. This section is left off the resume.")
 
@@ -193,21 +255,33 @@ class ListSection(ctk.CTkFrame):
     def title(self):
         return self.title_label.cget("text")
 
+    @property
+    def order_name(self):
+        """What this section is called in the saved section order."""
+        return self.key or self.title
+
     def load(self, entries):
         for card in self.cards:
             card.destroy()
         self.cards = []
         for entry in entries or []:
-            self.cards.append(EntryCard(self.body, self.fields, entry,
-                                        self._remove, self.on_dirty))
+            self.cards.append(self._make(entry))
         self._relayout()
 
+    def _make(self, data):
+        return EntryCard(self.body, self.fields, data, self._remove, self.on_dirty,
+                         siblings=lambda: self.cards, on_move=self._move)
+
     def add_blank(self):
-        self.cards.append(EntryCard(self.body, self.fields, {},
-                                    self._remove, self.on_dirty))
+        self.cards.append(self._make({}))
         self._relayout()
         if self.on_dirty:
             self.on_dirty()
+
+    def _move(self, card, index):
+        self.cards.remove(card)
+        self.cards.insert(index, card)
+        self._relayout()
 
     def _remove(self, card):
         self.cards.remove(card)
@@ -223,7 +297,8 @@ class ListSection(ctk.CTkFrame):
         if not self.cards:
             self.empty.grid(row=0, column=0, sticky="w", pady=(0, 8))
         n = len(self.cards)
-        self.count_label.configure(text="" if not n else f"{n} entr{'y' if n == 1 else 'ies'}")
+        self.count_label.configure(
+            text="" if not n else f"{n} entr{'y' if n == 1 else 'ies'}")
 
     def collect(self):
         return [c.collect() for c in self.cards]
@@ -355,12 +430,46 @@ class ImportDialog(ctk.CTkToplevel):
         self.destroy()
 
 
+class OrderOnlySection(t.Card):
+    """A section whose content lives elsewhere (Skills) but whose position on
+    the page is still dragged into place here."""
+
+    def __init__(self, master, key, title, subtitle, siblings, on_move, on_dirty):
+        super().__init__(master, fg_color="transparent", border_width=1,
+                         border_color=t.BORDER)
+        self.key = key
+        self.custom = False
+        self.cards = []
+        self.grid_columnconfigure(1, weight=1)
+        DragHandle(self, self, siblings, on_move, on_dirty).grid(
+            row=0, column=0, sticky="w", padx=(12, 8), pady=14)
+        self.title_label = t.Heading(self, title, size=15)
+        self.title_label.grid(row=0, column=1, sticky="w")
+        t.SubText(self, subtitle, size=11).grid(row=0, column=2, sticky="e",
+                                                padx=16, pady=14)
+
+    @property
+    def title(self):
+        return self.title_label.cget("text")
+
+    @property
+    def order_name(self):
+        return self.key
+
+    def load(self, entries):
+        pass
+
+    def collect(self):
+        return []
+
+
 class ProfileView(ctk.CTkFrame):
     def __init__(self, master, app):
         super().__init__(master, fg_color="transparent")
         self.app = app
-        self.custom_sections = []
+        self.sections = []          # every ListSection, in page order
         self.dirty = False
+        self.queue = queue.Queue()
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
@@ -368,15 +477,17 @@ class ProfileView(ctk.CTkFrame):
         bar.grid(row=0, column=0, sticky="ew", padx=26, pady=(22, 12))
         bar.grid_columnconfigure(0, weight=1)
         t.Heading(bar, "Master Profile", size=22).grid(row=0, column=0, sticky="w")
-        t.SubText(bar, "Everything you've done, in any field. "
-                       "The generator picks what fits each posting.").grid(
+        t.SubText(bar, "Everything you've done, in any field. Drag sections and "
+                       "entries to set the order they print in.").grid(
             row=1, column=0, sticky="w", pady=(2, 0))
-        self.status = t.SubText(bar, "")
+        self.status = t.SubText(bar, "", wraplength=280)
         self.status.grid(row=0, column=1, rowspan=2, padx=(0, 12), sticky="e")
+        self.full_btn = t.ghost_button(bar, "Full resume", self.generate_full, width=104)
+        self.full_btn.grid(row=0, column=2, rowspan=2, sticky="e", padx=(0, 8))
         t.ghost_button(bar, "Import from resume", self.open_import, width=150).grid(
-            row=0, column=2, rowspan=2, sticky="e", padx=(0, 10))
+            row=0, column=3, rowspan=2, sticky="e", padx=(0, 8))
         t.primary_button(bar, "Save Profile", self.save).grid(
-            row=0, column=3, rowspan=2, sticky="e")
+            row=0, column=4, rowspan=2, sticky="e")
 
         body = t.scrollable(self)
         body.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 16))
@@ -398,12 +509,38 @@ class ProfileView(ctk.CTkFrame):
         self.links = t.Field(card, "Links", "github.com/you, linkedin.com/in/you")
         self.links.grid(row=3, column=0, columnspan=2, sticky="ew", padx=16, pady=(10, 0))
         self.field = t.Field(card, "Field / target roles",
-                             "Nursing · Mechanical Engineering · Accounting · Graphic Design")
+                             "Nursing \u00b7 Mechanical Engineering \u00b7 Accounting")
         self.field.grid(row=4, column=0, columnspan=2, sticky="ew", padx=16, pady=(10, 16))
+
+        # --- professional summary
+        card = t.Card(body)
+        card.grid(row=1, column=0, sticky="ew", pady=(0, 14))
+        card.grid_columnconfigure(0, weight=1)
+        t.Heading(card, "Professional Summary", size=15).grid(
+            row=0, column=0, sticky="w", padx=16, pady=(14, 2))
+        self.summary = t.NotesBox(
+            card, "Summary / mission statement", height=90,
+            hint="One to three sentences, printed at the top of the resume. "
+                 "Leave empty to print no summary section.")
+        self.summary.grid(row=1, column=0, sticky="ew", padx=16, pady=(6, 6))
+        self.summary.box.bind("<KeyRelease>", lambda _e: self._mark_dirty())
+        self.allow_rewrite = ctk.BooleanVar(value=True)
+        ctk.CTkCheckBox(
+            card, text="Let the model rewrite this for each job",
+            variable=self.allow_rewrite, command=self._mark_dirty,
+            font=t.font(12), text_color=t.TEXT, checkbox_width=18, checkbox_height=18,
+            corner_radius=5, border_width=2, fg_color=t.ACCENT,
+            hover_color=t.ACCENT_HOVER, border_color=t.BORDER).grid(
+            row=2, column=0, sticky="w", padx=16, pady=(0, 4))
+        t.SubText(card, "Unchecked, it is reproduced word for word. Checked, it gets "
+                        "retuned per posting and every claim in it still has to be "
+                        "backed by your notes.",
+                  size=11, wraplength=680).grid(row=3, column=0, sticky="w",
+                                                padx=16, pady=(0, 16))
 
         # --- eligibility
         card = t.Card(body)
-        card.grid(row=1, column=0, sticky="ew", pady=(0, 14))
+        card.grid(row=2, column=0, sticky="ew", pady=(0, 14))
         card.grid_columnconfigure(0, weight=1)
         t.Heading(card, "Citizenship & Clearance", size=15).grid(
             row=0, column=0, sticky="w", padx=16, pady=(14, 2))
@@ -412,32 +549,25 @@ class ProfileView(ctk.CTkFrame):
             hint="Only used when a posting asks. Never altered by the exaggeration meter.")
         self.eligibility.grid(row=1, column=0, sticky="ew", padx=16, pady=(6, 16))
 
-        # --- skills
+        # --- skills (its position on the page is set by dragging its section below)
         card = t.Card(body)
-        card.grid(row=2, column=0, sticky="ew", pady=(0, 14))
+        card.grid(row=3, column=0, sticky="ew", pady=(0, 14))
         card.grid_columnconfigure(0, weight=1)
         t.Heading(card, "Skills", size=15).grid(
             row=0, column=0, sticky="w", padx=16, pady=(14, 2))
         self.skills = t.NotesBox(
             card, "Notes", height=110,
-            hint="Freeform, in your field's vocabulary. Be honest about depth "
-                 "(\"used it daily\" vs \"read about it\").")
+            hint="Freeform, in your field's vocabulary. Be honest about depth.")
         self.skills.grid(row=1, column=0, sticky="ew", padx=16, pady=(6, 16))
 
-        # --- fixed list sections
-        self.sections = {}
-        for i, (key, title, sub) in enumerate(SECTION_SPECS):
-            section = ListSection(body, title, sub, SECTION_FIELDS[key], self._mark_dirty)
-            section.grid(row=3 + i, column=0, sticky="ew", pady=(6, 18))
-            self.sections[key] = section
-
-        # --- custom sections live below, then the add bar
-        self.custom_host = ctk.CTkFrame(body, fg_color="transparent")
-        self.custom_host.grid(row=20, column=0, sticky="ew")
-        self.custom_host.grid_columnconfigure(0, weight=1)
+        t.SubText(body, "SECTION ORDER \u2014 drag by the handle to rearrange the page",
+                  size=11).grid(row=4, column=0, sticky="w", pady=(6, 6))
+        self.sections_host = ctk.CTkFrame(body, fg_color="transparent")
+        self.sections_host.grid(row=5, column=0, sticky="ew")
+        self.sections_host.grid_columnconfigure(0, weight=1)
 
         adder = t.Card(body, fg_color=t.SURFACE_2)
-        adder.grid(row=21, column=0, sticky="ew", pady=(4, 24))
+        adder.grid(row=6, column=0, sticky="ew", pady=(10, 24))
         adder.grid_columnconfigure(0, weight=1)
         t.Heading(adder, "Add a section", size=14).grid(
             row=0, column=0, sticky="w", padx=16, pady=(14, 2))
@@ -459,7 +589,32 @@ class ProfileView(ctk.CTkFrame):
 
         self.load()
 
-    # ---- custom sections
+    # ---- sections
+
+    def _add_section(self, key, title, subtitle, fields, removable=False, entries=None):
+        if key == "skills":     # text lives in the Skills card; only order applies
+            section = OrderOnlySection(self.sections_host, key, title, subtitle,
+                                       lambda: self.sections, self._move_section,
+                                       self._mark_dirty)
+            self.sections.append(section)
+            return section
+
+        section = ListSection(
+            self.sections_host, key, title, subtitle, fields, self._mark_dirty,
+            self._remove_custom if removable else None,
+            siblings=lambda: self.sections, on_move=self._move_section)
+        section.load(entries or [])
+        self.sections.append(section)
+        return section
+
+    def _move_section(self, section, index):
+        self.sections.remove(section)
+        self.sections.insert(index, section)
+        self._relayout_sections()
+
+    def _relayout_sections(self):
+        for i, section in enumerate(self.sections):
+            section.grid(row=i, column=0, sticky="ew", pady=(0, 12))
 
     def _add_custom_from_field(self):
         name = self.new_section.get()
@@ -468,16 +623,13 @@ class ProfileView(ctk.CTkFrame):
             self.new_section.set("")
 
     def _add_custom(self, title, entries=None):
-        if any(s.title.lower() == title.lower() for s in self.custom_sections):
+        if any(s.title.lower() == title.lower() for s in self.sections):
             self._flash(f"{title} already exists.", t.WARNING)
             return
-        section = ListSection(
-            self.custom_host, title,
-            "Custom section. Placed on the page by relevance to each posting.",
-            CUSTOM_FIELDS, self._mark_dirty, self._remove_custom)
-        section.load(entries or [])
-        self.custom_sections.append(section)
-        self._relayout_custom()
+        self._add_section(None, title,
+                          "Custom section. Drag it to move it on the page.",
+                          CUSTOM_FIELDS, removable=True, entries=entries)
+        self._relayout_sections()
         self._mark_dirty()
 
     def _remove_custom(self, section):
@@ -485,14 +637,10 @@ class ProfileView(ctk.CTkFrame):
                 "Remove section", f"Delete '{section.title}' and its "
                                   f"{len(section.cards)} entries?"):
             return
-        self.custom_sections.remove(section)
+        self.sections.remove(section)
         section.destroy()
-        self._relayout_custom()
+        self._relayout_sections()
         self._mark_dirty()
-
-    def _relayout_custom(self):
-        for i, section in enumerate(self.custom_sections):
-            section.grid(row=i, column=0, sticky="ew", pady=(6, 18))
 
     # ---- state
 
@@ -503,7 +651,7 @@ class ProfileView(ctk.CTkFrame):
 
     def _flash(self, text, color):
         self.status.configure(text=text, text_color=color)
-        self.after(2500, lambda: self.status.configure(
+        self.after(3000, lambda: self.status.configure(
             text="Unsaved changes" if self.dirty else "",
             text_color=t.WARNING if self.dirty else t.MUTED))
 
@@ -514,7 +662,7 @@ class ProfileView(ctk.CTkFrame):
         """Load an import into the form. Nothing is written until Save Profile."""
         notes = imported.pop("import_notes", [])
         if mode == "replace":
-            if self.sections["experience"].cards and not messagebox.askyesno(
+            if any(s.cards for s in self.sections) and not messagebox.askyesno(
                     "Replace profile",
                     "This clears everything currently in the editor and replaces it "
                     "with the imported resume.\n\nYour saved profile on disk is "
@@ -534,7 +682,7 @@ class ProfileView(ctk.CTkFrame):
         else:
             message = "Nothing new found; everything in that resume is already here."
         if notes:
-            message += f"\n\nThe importer flagged:\n" + "\n".join(f"- {n}" for n in notes)
+            message += "\n\nThe importer flagged:\n" + "\n".join(f"- {n}" for n in notes)
         messagebox.showinfo("Import complete", message)
 
     def _populate(self, p):
@@ -545,13 +693,27 @@ class ProfileView(ctk.CTkFrame):
         self.field.set(p.get("field", ""))
         self.eligibility.set(p.get("eligibility", {}).get("notes", ""))
         self.skills.set(p.get("skills", {}).get("notes", ""))
-        for key, section in self.sections.items():
-            section.load(p.get(key, []))
-        for section in self.custom_sections:
+
+        summary = core.profile_summary(p)
+        self.summary.set(summary["text"])
+        self.allow_rewrite.set(summary["allow_rewrite"])
+
+        for section in self.sections:
             section.destroy()
-        self.custom_sections = []
-        for custom in p.get("additional_sections", []) or []:
-            self._add_custom(custom.get("title", "Section"), custom.get("entries", []))
+        self.sections = []
+        custom = {s.get("title", ""): s.get("entries", [])
+                  for s in p.get("additional_sections") or []}
+        for name in core.section_order(p):
+            if name in SECTION_SPECS:
+                title, subtitle = SECTION_SPECS[name]
+                self._add_section(name, title, subtitle, SECTION_FIELDS.get(name),
+                                  entries=p.get(name, []))
+            elif name in custom:
+                self._add_section(None, name,
+                                  "Custom section. Drag it to move it on the page.",
+                                  CUSTOM_FIELDS, removable=True,
+                                  entries=custom[name])
+        self._relayout_sections()
 
     def load(self):
         self._populate(core.load_profile())
@@ -564,20 +726,73 @@ class ProfileView(ctk.CTkFrame):
         profile = {
             "header": header,
             "field": self.field.get(),
+            "summary": {"text": self.summary.get(),
+                        "allow_rewrite": bool(self.allow_rewrite.get())},
             "eligibility": {"notes": self.eligibility.get()},
             "skills": {"notes": self.skills.get()},
+            "section_order": [s.order_name for s in self.sections],
             "additional_sections": [{"title": s.title, "entries": s.collect()}
-                                    for s in self.custom_sections],
+                                    for s in self.sections if s.custom],
         }
-        for key, section in self.sections.items():
-            profile[key] = section.collect()
+        for section in self.sections:
+            if not section.custom and section.key != "skills":
+                profile[section.key] = section.collect()
+        for key in SECTION_SPECS:      # a section the user deleted still needs a key
+            if key != "skills":
+                profile.setdefault(key, [])
         return profile
 
     def save(self):
         core.save_profile(self.collect())
         self.dirty = False
-        self.status.configure(text="Saved ✓", text_color=t.SUCCESS)
+        self.status.configure(text="Saved \u2713", text_color=t.SUCCESS)
         self.after(2500, lambda: self.status.configure(text=""))
+
+    # ---- the everything resume
+
+    def generate_full(self):
+        """One resume with every entry, in the order shown here."""
+        if not providers.has_key(core.provider()):
+            self._flash("No API key set. Open Settings.", t.DANGER)
+            self.app.show("settings")
+            return
+        profile = self.collect()
+        core.save_profile(profile)
+        self.dirty = False
+
+        self.full_btn.configure(state="disabled", text="Writing...")
+        self._flash("Writing a complete resume with everything in your profile. "
+                    "It will run past one page, which is expected.", t.ACCENT)
+        threading.Thread(target=self._full_work, args=(profile,), daemon=True).start()
+        self.after(150, self._poll_full)
+
+    def _full_work(self, profile):
+        try:
+            resume = core.generate_generic(profile)
+            path = core.save_resume(resume)
+            report = {}
+            core.export_docx(resume, path, report)
+            self.queue.put(("ok", (path, report.get("pages"))))
+        except core.ResumeError as exc:
+            self.queue.put(("err", str(exc)))
+        except Exception as exc:  # noqa: BLE001
+            self.queue.put(("err", f"Unexpected error: {exc}"))
+
+    def _poll_full(self):
+        try:
+            kind, payload = self.queue.get_nowait()
+        except queue.Empty:
+            self.after(150, self._poll_full)
+            return
+        self.full_btn.configure(state="normal", text="Full resume")
+        if kind == "err":
+            self._flash(payload, t.DANGER)
+            return
+        path, pages = payload
+        page_text = f"{pages} pages" if pages else "saved"
+        self._flash(f"Complete resume written ({page_text}).", t.SUCCESS)
+        self.app.history.refresh(select=path)
+        self.app.show("history")
 
 
 # -------------------------------------------------------------------------- generate
@@ -1528,9 +1743,12 @@ class SettingsView(ctk.CTkFrame):
 
         self.key_entry.delete(0, "end")
         if providers.has_key(name):
-            self.key_entry.insert(0, providers.load_key(name))
-            self.key_status.configure(text=f"Key loaded from {spec['key_file']}.",
-                                      text_color=t.SUCCESS)
+            saved = providers.load_key(name)
+            self.key_entry.insert(0, saved)
+            warning = providers.key_warning(name, saved)
+            self.key_status.configure(
+                text=warning or f"Key loaded from {spec['key_file']}.",
+                text_color=t.WARNING if warning else t.SUCCESS)
         else:
             self.key_status.configure(text="No key saved yet.", text_color=t.WARNING)
 
@@ -1540,9 +1758,14 @@ class SettingsView(ctk.CTkFrame):
             self.key_status.configure(text="Paste a key first.", text_color=t.WARNING)
             return
         providers.save_key(core.provider(), key)
-        self.key_status.configure(
-            text=f"Saved to {providers.PROVIDERS[core.provider()]['key_file']}.",
-            text_color=t.SUCCESS)
+        warning = providers.key_warning(core.provider(), key)
+        if warning:
+            self.key_status.configure(text=f"Saved, but: {warning}",
+                                      text_color=t.WARNING)
+        else:
+            self.key_status.configure(
+                text=f"Saved to {providers.PROVIDERS[core.provider()]['key_file']}.",
+                text_color=t.SUCCESS)
         self.app.refresh_model_labels()
 
     def test(self):

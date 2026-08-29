@@ -17,6 +17,7 @@ ASSETS = [
     "system_prompt.md",
     "cover_letter_prompt.md",
     "import_prompt.md",
+    "generic_prompt.md",
 ]
 
 a = Analysis(

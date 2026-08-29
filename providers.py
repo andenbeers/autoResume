@@ -24,8 +24,9 @@ PROVIDERS = {
         "label": "Google Gemini",
         # Fallback only. Model availability changes and differs per key, so the
         # real list is fetched with list_models() and cached in settings.json.
-        "models": ["gemini-flash-latest", "gemini-pro-latest",
+        "models": ["gemini-3.5-flash", "gemini-flash-latest", "gemini-pro-latest",
                    "gemini-flash-lite-latest"],
+        "default_model": "gemini-3.5-flash",
         "key_file": "google_key.pem",
         "package": "google-genai",
         "free": True,
@@ -34,6 +35,7 @@ PROVIDERS = {
     "anthropic": {
         "label": "Anthropic Claude",
         "models": ["claude-sonnet-5", "claude-opus-5", "claude-haiku-4-5-20251001"],
+        "default_model": "claude-sonnet-5",
         "key_file": "key.pem",
         "package": "anthropic",
         "free": False,
@@ -63,6 +65,24 @@ def load_key(provider: str) -> str:
 def save_key(provider: str, key: str) -> None:
     paths.ensure()
     key_path(provider).write_text(key.strip(), encoding="utf-8")
+
+
+# What a durable key looks like, per provider. Anything else still gets saved,
+# but the user is told, because the failure otherwise shows up much later.
+_KEY_PREFIX = {"google": "AIza", "anthropic": "sk-ant-"}
+
+
+def key_warning(provider: str, key: str) -> str:
+    """Empty when the key looks right, otherwise what's suspicious about it."""
+    key = (key or "").strip()
+    expected = _KEY_PREFIX.get(provider)
+    if not key or not expected or key.startswith(expected):
+        return ""
+    if provider == "google" and key.startswith("AQ."):
+        return ("That looks like a temporary AI Studio session token, not an API "
+                "key. It will stop working within hours. Create a real key at "
+                "aistudio.google.com/apikey; it starts with AIza.")
+    return f"That doesn't look like a {PROVIDERS[provider]['label']} key (expected it to start with {expected})."
 
 
 def has_key(provider: str) -> bool:

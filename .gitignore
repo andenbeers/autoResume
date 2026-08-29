@@ -15,3 +15,6 @@ google_key.pem
 master_profile.json
 settings.json
 output/
+
+# Visible backup copy of the profile (real one lives in the data dir)
+master_profile.backup.json

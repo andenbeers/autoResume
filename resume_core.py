@@ -38,6 +38,7 @@ COVER_SCHEMA_PATH = paths.asset("cover_letter_schema.json")
 COVER_PROMPT_PATH = paths.asset("cover_letter_prompt.md")
 PROFILE_SCHEMA_PATH = paths.asset("profile_schema.json")
 IMPORT_PROMPT_PATH = paths.asset("import_prompt.md")
+GENERIC_PROMPT_PATH = paths.asset("generic_prompt.md")
 
 DATA_DIR = paths.DATA_DIR
 PROFILE_PATH = DATA_DIR / "master_profile.json"
@@ -63,10 +64,18 @@ def model_choices(for_provider: str = None) -> list:
 
 
 def model(for_provider: str = None) -> str:
+    """The user's pick, else the provider's preferred default, else the best
+    available. The preferred default is named explicitly so a live model list
+    can't quietly change which model this app runs on."""
     name = for_provider or provider()
-    saved = load_settings().get("models", {}).get(name)
     choices = model_choices(name)
-    return saved if saved in choices else choices[0]
+    saved = load_settings().get("models", {}).get(name)
+    if saved in choices:
+        return saved
+    preferred = providers.PROVIDERS[name].get("default_model")
+    if preferred in choices:
+        return preferred
+    return choices[0]
 
 
 def model_label() -> str:
@@ -122,6 +131,8 @@ def blank_profile() -> dict:
         "leadership": [],
         "additional_sections": [],
         "field": "",
+        "summary": {"text": "", "allow_rewrite": True},
+        "section_order": list(DEFAULT_SECTION_ORDER),
     }
 
 
@@ -131,6 +142,92 @@ def save_profile(profile: dict) -> None:
     tmp = PROFILE_PATH.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(profile, indent=2), encoding="utf-8")
     tmp.replace(PROFILE_PATH)
+
+
+# Page order before the user rearranges anything. The professional summary is
+# not in this list: it always prints directly under the contact block, ahead of
+# every section. Work history leads, then education, then everything else.
+DEFAULT_SECTION_ORDER = ["experience", "education", "projects", "skills", "leadership"]
+
+
+def profile_summary(profile: dict) -> dict:
+    """Tolerates the older shape, where summary was a plain string."""
+    summary = profile.get("summary")
+    if isinstance(summary, str):
+        return {"text": summary, "allow_rewrite": True}
+    if isinstance(summary, dict):
+        return {"text": summary.get("text", ""),
+                "allow_rewrite": bool(summary.get("allow_rewrite", True))}
+    return {"text": "", "allow_rewrite": True}
+
+
+def section_order(profile: dict) -> list:
+    """The user's arrangement, repaired against what the profile actually holds.
+
+    Anything missing is appended and anything stale is dropped, so a hand-edited
+    or older profile can't lose a section or print an empty heading.
+    """
+    available = list(DEFAULT_SECTION_ORDER)
+    available += [s.get("title", "") for s in profile.get("additional_sections") or []
+                  if s.get("title")]
+
+    saved = [x for x in (profile.get("section_order") or []) if x in available]
+    saved += [x for x in available if x not in saved]
+    return saved
+
+
+def apply_section_order(resume: dict, profile: dict) -> dict:
+    """Force the page order to the profile's arrangement.
+
+    The model is asked to echo it, but this is not left to chance: order is a
+    direct instruction from the user, so it is applied in code afterwards.
+    """
+    present = []
+    for name in section_order(profile):
+        if name in DEFAULT_SECTION_ORDER:
+            if resume.get(name):
+                present.append(name)
+        elif any(sec.get("title", "").strip().lower() == name.strip().lower()
+                 for sec in resume.get("additional_sections") or []):
+            present.append(name)
+    resume["section_order"] = present
+    return resume
+
+
+def _summary_instruction(profile: dict) -> str:
+    summary = profile_summary(profile)
+    if not summary["text"]:
+        return "PROFESSIONAL SUMMARY: none. Omit the summary field."
+    if summary["allow_rewrite"]:
+        return ("PROFESSIONAL SUMMARY (you may rewrite it for this posting, but "
+                f"every claim must stay supported by the profile):\n{summary['text']}")
+    return ("PROFESSIONAL SUMMARY (locked, reproduce word for word in the summary "
+            f"field, no edits at all):\n{summary['text']}")
+
+
+def generate_generic(master_profile: dict) -> dict:
+    """One resume containing everything, in the profile's own order."""
+    schema = load_tool_schema()["input_schema"]
+    system_prompt = GENERIC_PROMPT_PATH.read_text(encoding="utf-8")
+
+    user_content = (
+        "MASTER PROFILE:\n"
+        f"{json.dumps(master_profile, indent=2)}\n\n"
+        f"SECTION ORDER (reproduce exactly): {section_order(master_profile)}\n\n"
+        f"{_summary_instruction(master_profile)}"
+    )
+
+    try:
+        resume = providers.generate(provider(), model(), system_prompt,
+                                    user_content, schema)
+    except providers.ProviderError as exc:
+        raise ResumeError(str(exc)) from exc
+
+    resume = apply_section_order(scrub_dashes(resume), master_profile)
+    resume["fit_one_page"] = False  # a complete resume is allowed to run long
+    resume.setdefault("target", {})
+    resume["target"] = {"company": "Master", "role": "Complete Resume"}
+    return resume
 
 
 def generate(master_profile: dict, job_description: str,
@@ -145,6 +242,9 @@ def generate(master_profile: dict, job_description: str,
         f"{json.dumps(master_profile, indent=2)}\n\n"
         "JOB DESCRIPTION:\n"
         f"{job_description}\n\n"
+        f"SECTION ORDER (keep this order for the sections you include): "
+        f"{section_order(master_profile)}\n\n"
+        f"{_summary_instruction(master_profile)}\n\n"
         f"EXAGGERATION LEVEL: {level} of 5 ({name})"
     )
 
@@ -154,7 +254,7 @@ def generate(master_profile: dict, job_description: str,
     except providers.ProviderError as exc:
         raise ResumeError(str(exc)) from exc
 
-    return scrub_dashes(resume)
+    return apply_section_order(scrub_dashes(resume), master_profile)
 
 
 def generate_cover_letter(master_profile: dict, job_description: str,

@@ -427,6 +427,17 @@
             }
           }
         }
+      },
+      "summary": {
+        "type": "string",
+        "description": "Optional professional summary or mission statement, 1-3 sentences, printed under the contact line. Include it only when the master profile has one. If the profile marks it as not rewritable, reproduce it word for word. If it is rewritable, you may retune it for this posting, but every claim in it must still be supported by the profile. Never write one from nothing."
+      },
+      "section_order": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The order sections appear on the page, using the key names ('experience', 'projects', 'education', 'skills', 'leadership') and the exact titles of any additional_sections. Echo the order given in the master profile unless a section is omitted from this resume."
       }
     }
   }
